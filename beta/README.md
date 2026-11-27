@@ -1,9 +1,10 @@
 # pdf-duplicator-combiner [BETA CHANNEL]
 
-Beta channel. Expect bugs.
+Experiemental beta channel. Expect bugs.
 
 ### Beta Features
 - Download pages as images feature
+- Password protected PDF support
 
 Simple, lightweight .pdf file page duplicator (and now combiner too!). No data is ever uploaded and is processed locally on device.
 

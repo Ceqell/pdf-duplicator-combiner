@@ -26,7 +26,7 @@ limitations under the License.
     <meta name="description" content="Duplicate, combine and reorder PDF pages securely in your browser. No upload, no sign-up, works offline.">
     <meta name="theme-color" content="#2563eb">
 
-    <link href="styles.css?v=1.1.3-6beta" rel="stylesheet">
+    <link href="styles.css?v=1.1.3-7beta" rel="stylesheet">
     <script src="js/lucide.min.js"></script>
     <script src="js/pdf-lib.min.js"></script>
     <script src="js/pdf.min.js"></script>
@@ -116,7 +116,7 @@ limitations under the License.
                 <span class="hidden md:inline">Download as JPG (ZIP)</span>
                 <span class="md:hidden">ZIP</span>
             </button>
-            <button id="downloadBtn" onclick="downloadPDF()" disabled class="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white px-4 py-2 rounded-lg font-medium transition-all shadow-sm active:scale-95 text-sm md:text-base w-auto md:w-45 justify-center whitespace-nowrap">
+            <button id="downloadBtn" onclick="openExportModal()" disabled class="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white px-4 py-2 rounded-lg font-medium transition-all shadow-sm active:scale-95 text-sm md:text-base w-auto md:w-45 justify-center whitespace-nowrap">
                 <i data-lucide="download" class="h-4 w-4"></i>
                 <span class="hidden md:inline">Download PDF</span>
                 <span class="md:hidden">Save</span>
@@ -321,6 +321,152 @@ limitations under the License.
             </div>
         </div>
 
+        <div id="passwordModal" class="hidden fixed inset-0 z-[75] bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center modal-enter transition-all duration-200">
+            <div class="bg-white rounded-xl shadow-2xl p-6 max-w-md w-full mx-4 border border-slate-200 transform transition-all scale-100">
+                <div class="flex items-start justify-between gap-3 mb-4">
+                    <div class="flex items-center gap-3">
+                        <div class="bg-amber-50 p-2 rounded-full text-amber-600 shrink-0">
+                            <i data-lucide="lock" class="h-5 w-5"></i>
+                        </div>
+                        <div>
+                            <h3 class="text-lg font-bold text-slate-900 leading-tight">Unlock Protected PDF</h3>
+                            <p id="pwdBatchProgress" class="text-xs text-slate-500 font-mono tabular-nums mt-0.5 hidden"></p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 mb-4 flex items-center gap-2">
+                    <i data-lucide="file-text" class="h-4 w-4 text-slate-400 shrink-0"></i>
+                    <span id="pwdFileName" class="text-xs font-medium text-slate-700 truncate"></span>
+                </div>
+
+                <div id="pwdErrorBox" class="hidden mb-4 bg-red-50 border border-red-200 text-red-700 text-xs rounded-lg px-3 py-2 flex items-start gap-2">
+                    <i data-lucide="alert-circle" class="h-4 w-4 shrink-0 mt-0.5"></i>
+                    <span id="pwdErrorText"></span>
+                </div>
+
+                <form id="passwordForm" class="space-y-4">
+                    <div>
+                        <label for="pdfPasswordInput" class="block text-xs font-semibold text-slate-700 mb-1.5">Document Password</label>
+                        <div class="relative">
+                            <input
+                                type="password"
+                                id="pdfPasswordInput"
+                                autocomplete="off"
+                                placeholder="Enter password to unlock..."
+                                class="w-full px-3 py-2 pr-10 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-slate-800 bg-white"
+                            >
+                            <button
+                                type="button"
+                                id="togglePwdVisibilityBtn"
+                                aria-label="Show password"
+                                class="absolute inset-y-0 right-0 px-3 flex items-center text-slate-400 hover:text-slate-600 transition-colors"
+                            >
+                                <i data-lucide="eye" class="h-4 w-4"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <label id="applyAllWrapper" class="hidden items-start gap-2.5 cursor-pointer select-none">
+                        <input type="checkbox" id="applyAllCheckbox" class="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500">
+                        <span class="text-xs text-slate-600 leading-relaxed">
+                            Try this password for all remaining protected PDFs in this upload
+                        </span>
+                    </label>
+
+                    <div class="flex justify-end gap-2.5 pt-2">
+                        <button type="button" id="pwdSkipBtn" class="px-4 py-2 text-slate-600 hover:bg-slate-100 font-medium rounded-lg transition-colors text-sm">
+                            Skip File
+                        </button>
+                        <button type="submit" id="pwdSubmitBtn" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 text-white font-medium rounded-lg shadow-sm transition-colors text-sm flex items-center gap-2">
+                            <span>Unlock PDF</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div id="exportModal" class="hidden fixed inset-0 z-[75] bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center modal-enter transition-all duration-200">
+            <div class="bg-white rounded-xl shadow-2xl p-6 max-w-md w-full mx-4 border border-slate-200 transform transition-all scale-100">
+                <div class="flex items-center gap-3 mb-4">
+                    <div class="bg-blue-100 p-2 rounded-full text-blue-600 shrink-0">
+                        <i data-lucide="download" class="h-5 w-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-bold text-slate-900 leading-tight">Export Combined PDF</h3>
+                        <p id="exportPageSummary" class="text-xs text-slate-500 tabular-nums mt-0.5"></p>
+                    </div>
+                </div>
+
+                <form id="exportForm" class="space-y-4">
+                    <label class="flex items-center gap-2.5 cursor-pointer select-none py-1">
+                        <input type="checkbox" id="enableExportPwd" class="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500">
+                        <span class="text-sm font-medium text-slate-700">Protect output PDF with a password</span>
+                    </label>
+
+                    <div id="exportPwdFields" class="hidden space-y-3 bg-slate-50 border border-slate-200 rounded-lg p-3.5">
+                        <div>
+                            <label for="exportPwdInput" class="block text-xs font-semibold text-slate-700 mb-1">Password</label>
+                            <div class="relative">
+                                <input
+                                    type="password"
+                                    id="exportPwdInput"
+                                    autocomplete="new-password"
+                                    placeholder="Enter password..."
+                                    class="w-full px-3 py-2 pr-10 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white text-slate-800"
+                                >
+                                <button type="button" id="toggleExportPwdBtn" aria-label="Show password" class="absolute inset-y-0 right-0 px-3 flex items-center text-slate-400 hover:text-slate-600 transition-colors">
+                                    <i data-lucide="eye" class="h-4 w-4"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label for="exportPwdConfirmInput" class="block text-xs font-semibold text-slate-700 mb-1">Confirm Password</label>
+                            <div class="relative">
+                                <input
+                                    type="password"
+                                    id="exportPwdConfirmInput"
+                                    autocomplete="new-password"
+                                    placeholder="Re-enter password..."
+                                    class="w-full px-3 py-2 pr-10 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white text-slate-800"
+                                >
+                                <button type="button" id="toggleExportConfirmBtn" aria-label="Show password" class="absolute inset-y-0 right-0 px-3 flex items-center text-slate-400 hover:text-slate-600 transition-colors">
+                                    <i data-lucide="eye" class="h-4 w-4"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div id="exportPwdError" class="hidden text-xs text-red-600 font-medium"></div>
+
+                        <p class="text-[11px] text-slate-500 leading-relaxed">
+                            Encrypted locally with AES-256. Leave unchecked to export an unlocked PDF.
+                        </p>
+                    </div>
+
+                    <div class="flex justify-end gap-2.5 pt-2">
+                        <button type="button" id="exportCancelBtn" class="px-4 py-2 text-slate-600 hover:bg-slate-100 font-medium rounded-lg transition-colors text-sm">
+                            Cancel
+                        </button>
+                        <button type="submit" id="exportConfirmBtn" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-lg shadow-sm transition-colors text-sm flex items-center gap-2">
+                            <i data-lucide="download" class="h-4 w-4"></i>
+                            <span>Download PDF</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div id="statusToast" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-[80] max-w-md w-[calc(100%-2rem)] bg-white border border-slate-200 rounded-xl shadow-lg px-4 py-3 flex items-start gap-3 transition-all duration-200">
+            <span id="statusToastIcon" class="shrink-0 mt-0.5 text-amber-600">
+                <i data-lucide="info" class="h-4 w-4"></i>
+            </span>
+            <p id="statusToastMsg" class="text-xs text-slate-700 leading-relaxed flex-1"></p>
+            <button type="button" onclick="hideNotice()" aria-label="Dismiss notification" class="text-slate-400 hover:text-slate-600 p-0.5 rounded transition-colors shrink-0">
+                <i data-lucide="x" class="h-4 w-4"></i>
+            </button>
+        </div>
+
     <script>
         if ('serviceWorker' in navigator) {
             navigator.serviceWorker.register('sw.js');
@@ -330,13 +476,15 @@ limitations under the License.
         const { PDFDocument } = PDFLib;
 
         // State
-        let sources = []; // Array of { id, name, pdfDoc, pdfJsDoc }
+        let sources = []; // Array of { id, name, pdfDoc, pdfJsDoc, pageCount, thumbnails, wasEncrypted }
         let queue = [];
         let sortable = null;
         let currentPreviewIndex = 0;
         let currentPreviewSourceId = null;
         let observer = null;
         let isListView = false;
+        let scrollHandlersInitialized = false;
+        let noticeTimer = null;
 
         // Elements
         const els = {
@@ -379,6 +527,259 @@ limitations under the License.
             }
         });
 
+        function showNotice(message, type = 'warning', durationMs = 7000) {
+            const toast = document.getElementById('statusToast');
+            const msgEl = document.getElementById('statusToastMsg');
+            const iconWrap = document.getElementById('statusToastIcon');
+            if (!toast || !msgEl || !iconWrap) return;
+
+            if (noticeTimer) {
+                clearTimeout(noticeTimer);
+                noticeTimer = null;
+            }
+
+            msgEl.textContent = message;
+            iconWrap.className = 'shrink-0 mt-0.5 ' + (type === 'error' ? 'text-red-600' : type === 'success' ? 'text-green-600' : 'text-amber-600');
+            const iconName = type === 'error' ? 'alert-circle' : type === 'success' ? 'check-circle-2' : 'info';
+            iconWrap.innerHTML = `<i data-lucide="${iconName}" class="h-4 w-4"></i>`;
+            lucide.createIcons({ root: iconWrap });
+
+            toast.classList.remove('hidden');
+            if (durationMs > 0) {
+                noticeTimer = setTimeout(hideNotice, durationMs);
+            }
+        }
+
+        function hideNotice() {
+            const toast = document.getElementById('statusToast');
+            if (toast) toast.classList.add('hidden');
+            if (noticeTimer) {
+                clearTimeout(noticeTimer);
+                noticeTimer = null;
+            }
+        }
+
+        function bindPasswordToggle(btn, input) {
+            btn.onclick = () => {
+                const isHidden = input.type === 'password';
+                input.type = isHidden ? 'text' : 'password';
+                btn.setAttribute('aria-label', isHidden ? 'Hide password' : 'Show password');
+                btn.innerHTML = `<i data-lucide="${isHidden ? 'eye-off' : 'eye'}" class="h-4 w-4"></i>`;
+                lucide.createIcons({ root: btn });
+            };
+        }
+
+        function isPasswordOrEncryptionError(err) {
+            if (!err) return false;
+            if (err.name === 'PasswordException') return true;
+            const msg = String(err.message || '');
+            return /password|encrypted/i.test(msg);
+        }
+
+        async function attemptOpenPdfBuffer(buffer, password) {
+            const pdfJsParams = { data: buffer.slice(0) };
+            if (typeof password === 'string') {
+                pdfJsParams.password = password;
+            }
+            const pdfJsDoc = await pdfjsLib.getDocument(pdfJsParams).promise;
+
+            let pdfDoc;
+            let ownerUnlocked = false;
+            try {
+                pdfDoc = await PDFDocument.load(buffer, typeof password === 'string' ? { password } : undefined);
+            } catch (libErr) {
+                if (typeof password !== 'string' && isPasswordOrEncryptionError(libErr)) {
+                    // Owner-only restrictions allow opening with an empty user password
+                    pdfDoc = await PDFDocument.load(buffer, { password: '' });
+                    ownerUnlocked = true;
+                } else {
+                    if (pdfJsDoc && typeof pdfJsDoc.destroy === 'function') {
+                        pdfJsDoc.destroy().catch(() => {});
+                    }
+                    throw libErr;
+                }
+            }
+
+            return { pdfJsDoc, pdfDoc, ownerUnlocked };
+        }
+
+        function promptAndUnlockPdf({ fileName, fileIndex, totalFiles, initialError, attemptOpen, batchState }) {
+            return new Promise((resolve, reject) => {
+                const modal = document.getElementById('passwordModal');
+                const fileNameEl = document.getElementById('pwdFileName');
+                const progressEl = document.getElementById('pwdBatchProgress');
+                const errorBox = document.getElementById('pwdErrorBox');
+                const errorText = document.getElementById('pwdErrorText');
+                const form = document.getElementById('passwordForm');
+                const input = document.getElementById('pdfPasswordInput');
+                const toggleBtn = document.getElementById('togglePwdVisibilityBtn');
+                const applyAllWrapper = document.getElementById('applyAllWrapper');
+                const applyAllCheckbox = document.getElementById('applyAllCheckbox');
+                const skipBtn = document.getElementById('pwdSkipBtn');
+                const submitBtn = document.getElementById('pwdSubmitBtn');
+
+                fileNameEl.textContent = fileName;
+                if (totalFiles > 1) {
+                    progressEl.textContent = `File ${fileIndex + 1} of ${totalFiles}`;
+                    progressEl.classList.remove('hidden');
+                } else {
+                    progressEl.textContent = '';
+                    progressEl.classList.add('hidden');
+                }
+
+                const hasRemainingFiles = totalFiles > 1 && fileIndex < totalFiles - 1;
+                if (hasRemainingFiles) {
+                    applyAllWrapper.classList.remove('hidden');
+                    applyAllWrapper.classList.add('flex');
+                    applyAllCheckbox.checked = false;
+                } else {
+                    applyAllWrapper.classList.add('hidden');
+                    applyAllWrapper.classList.remove('flex');
+                    applyAllCheckbox.checked = false;
+                }
+
+                if (initialError) {
+                    errorText.textContent = initialError;
+                    errorBox.classList.remove('hidden');
+                } else {
+                    errorText.textContent = '';
+                    errorBox.classList.add('hidden');
+                }
+
+                input.value = '';
+                input.type = 'password';
+                toggleBtn.setAttribute('aria-label', 'Show password');
+                toggleBtn.innerHTML = '<i data-lucide="eye" class="h-4 w-4"></i>';
+                lucide.createIcons({ root: toggleBtn });
+                bindPasswordToggle(toggleBtn, input);
+
+                const originalSubmitHtml = '<span>Unlock PDF</span>';
+                submitBtn.disabled = false;
+                skipBtn.disabled = false;
+                submitBtn.innerHTML = originalSubmitHtml;
+
+                const cleanup = () => {
+                    input.value = '';
+                    form.onsubmit = null;
+                    skipBtn.onclick = null;
+                    toggleBtn.onclick = null;
+                    document.removeEventListener('keydown', onKeyDown);
+                };
+
+                const closeModal = () => {
+                    modal.classList.remove('modal-active');
+                    setTimeout(() => modal.classList.add('hidden'), 200);
+                };
+
+                const handleSkip = () => {
+                    cleanup();
+                    closeModal();
+                    resolve({ status: 'skipped', reason: 'Skipped (password required)' });
+                };
+
+                const onKeyDown = (e) => {
+                    if (e.key === 'Escape' && !skipBtn.disabled) {
+                        e.preventDefault();
+                        handleSkip();
+                    }
+                };
+
+                document.addEventListener('keydown', onKeyDown);
+                skipBtn.onclick = handleSkip;
+
+                form.onsubmit = async (e) => {
+                    e.preventDefault();
+                    const enteredPassword = input.value;
+                    if (!enteredPassword) {
+                        errorText.textContent = 'Please enter a password or skip this file.';
+                        errorBox.classList.remove('hidden');
+                        input.focus();
+                        return;
+                    }
+
+                    submitBtn.disabled = true;
+                    skipBtn.disabled = true;
+                    submitBtn.innerHTML = '<div class="spinner border-t-white w-4 h-4"></div><span>Unlocking...</span>';
+                    errorBox.classList.add('hidden');
+
+                    try {
+                        const opened = await attemptOpen(enteredPassword);
+                        if (hasRemainingFiles && applyAllCheckbox.checked) {
+                            batchState.useSharedForAll = true;
+                            batchState.sharedPassword = enteredPassword;
+                        }
+                        cleanup();
+                        closeModal();
+                        resolve({ status: 'ok', ...opened, wasEncrypted: true });
+                    } catch (err) {
+                        submitBtn.disabled = false;
+                        skipBtn.disabled = false;
+                        submitBtn.innerHTML = originalSubmitHtml;
+
+                        if (isPasswordOrEncryptionError(err)) {
+                            errorText.textContent = 'Incorrect password. Please try again or skip this file.';
+                            errorBox.classList.remove('hidden');
+                            input.focus();
+                            input.select();
+                        } else {
+                            cleanup();
+                            closeModal();
+                            reject(err);
+                        }
+                    }
+                };
+
+                modal.classList.remove('hidden');
+                requestAnimationFrame(() => {
+                    modal.classList.add('modal-active');
+                    input.focus();
+                });
+            });
+        }
+
+        async function openPdfWithPasswordFlow(file, buffer, fileIndex, totalFiles, batchState) {
+            const attemptOpen = (pwd) => attemptOpenPdfBuffer(buffer, pwd);
+
+            // 1. Try opening without a user password first (also handles owner-locked PDFs)
+            try {
+                const opened = await attemptOpen(undefined);
+                return { status: 'ok', ...opened, wasEncrypted: opened.ownerUnlocked };
+            } catch (err) {
+                if (!isPasswordOrEncryptionError(err)) {
+                    throw err;
+                }
+            }
+
+            // 2. If user opted to reuse a shared password for this batch, try it first
+            let initialError = '';
+            if (batchState.useSharedForAll && batchState.sharedPassword !== null) {
+                try {
+                    const opened = await attemptOpen(batchState.sharedPassword);
+                    return { status: 'ok', ...opened, wasEncrypted: true };
+                } catch (sharedErr) {
+                    if (!isPasswordOrEncryptionError(sharedErr)) {
+                        throw sharedErr;
+                    }
+                    initialError = 'The shared password did not unlock this file. Enter its password or skip it.';
+                }
+            }
+
+            // 3. Prompt the user for this file's password (with option to skip or apply to all remaining)
+            els.loadingOverlay.classList.add('hidden');
+            try {
+                return await promptAndUnlockPdf({
+                    fileName: file.name,
+                    fileIndex,
+                    totalFiles,
+                    initialError,
+                    attemptOpen,
+                    batchState
+                });
+            } finally {
+                els.loadingOverlay.classList.remove('hidden');
+            }
+        }
+
         function handleDrop(e) {
             e.preventDefault();
             els.dropZone.classList.remove('border-blue-500', 'bg-blue-50');
@@ -386,60 +787,98 @@ limitations under the License.
         }
 
         async function handleFiles(files) {
-
-            if (sources.length > 10) {
-                if(!await showConfirm("Loading many large PDFs might slow down your browser. Continue?")) return;
-            }
-
             if (!files || files.length === 0) return;
 
-            els.uploadOverlay.classList.add('hidden');
-            els.loadingOverlay.classList.remove('hidden');
-            els.loadingText.textContent = `Processing ${files.length} file(s)...`;
+            const pdfFiles = Array.from(files).filter(
+                (file) => file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')
+            );
 
-            // Process sequentially to keep order
-            for (const file of files) {
-                if (file.type !== 'application/pdf') continue;
+            if (pdfFiles.length === 0) {
+                showNotice('Please select valid PDF files.', 'error');
+                els.fileInput.value = '';
+                return;
+            }
 
-                try {
-                    const id = Date.now().toString(36) + Math.random().toString(36).substr(2);
-                    const buffer = await file.arrayBuffer();
-                    
-                    // Load into PDF.js (for viewing)
-                    const pdfJsDoc = await pdfjsLib.getDocument(buffer.slice(0)).promise;
-                    
-                    // Load into PDF-Lib (for manipulation)
-                    const pdfDoc = await PDFDocument.load(buffer);
-
-                    const source = {
-                        id,
-                        name: file.name,
-                        pdfDoc,
-                        pdfJsDoc,
-                        pageCount: pdfJsDoc.numPages,
-                        thumbnails: {} // Cache thumbnails per source
-                    };
-
-                    sources.push(source);
-                    await renderSourceToGrid(source);
-
-                } catch (err) {
-                    console.error(err);
-                    alert(`Error loading ${file.name}: ` + err.message);
+            if (sources.length > 10) {
+                if (!await showConfirm("Loading many large PDFs might slow down your browser. Continue?")) {
+                    els.fileInput.value = '';
+                    return;
                 }
             }
 
+            hideNotice();
+            els.uploadOverlay.classList.add('hidden');
+            els.loadingOverlay.classList.remove('hidden');
+            els.loadingText.textContent = `Processing ${pdfFiles.length} file(s)...`;
+
+            const batchState = { sharedPassword: null, useSharedForAll: false };
+            const skippedFiles = [];
+            let loadedCount = 0;
+
+            try {
+                // Process sequentially to keep order and support shared batch password flow
+                for (let idx = 0; idx < pdfFiles.length; idx++) {
+                    const file = pdfFiles[idx];
+                    els.loadingText.textContent = `Processing ${idx + 1} of ${pdfFiles.length}: ${file.name}`;
+
+                    try {
+                        const id = Date.now().toString(36) + Math.random().toString(36).substr(2);
+                        const buffer = await file.arrayBuffer();
+                        const result = await openPdfWithPasswordFlow(file, buffer, idx, pdfFiles.length, batchState);
+
+                        if (result.status === 'skipped') {
+                            skippedFiles.push({ name: file.name, reason: result.reason });
+                            continue;
+                        }
+
+                        const source = {
+                            id,
+                            name: file.name,
+                            pdfDoc: result.pdfDoc,
+                            pdfJsDoc: result.pdfJsDoc,
+                            pageCount: result.pdfJsDoc.numPages,
+                            thumbnails: {}, // Cache thumbnails per source
+                            wasEncrypted: Boolean(result.wasEncrypted)
+                        };
+
+                        sources.push(source);
+                        await renderSourceToGrid(source);
+                        loadedCount++;
+                    } catch (err) {
+                        console.error(err);
+                        skippedFiles.push({ name: file.name, reason: err?.message || 'Error loading PDF' });
+                    }
+                }
+            } finally {
+                // Always clear ephemeral batch password from memory
+                batchState.sharedPassword = null;
+                batchState.useSharedForAll = false;
+            }
+
             updateTotalSourceCount();
-            
             els.loadingOverlay.classList.add('hidden');
-            els.sourcePanel.classList.remove('hidden');
-            els.queuePanel.classList.remove('hidden');
-            els.resetBtn.classList.remove('hidden');
-            
-            // Re-init sortable to include new items if needed (mostly valid for queue)
-            initSortable();
-            initScrollHandlers();
-            
+
+            if (sources.length > 0) {
+                els.uploadOverlay.classList.add('hidden');
+                els.sourcePanel.classList.remove('hidden');
+                els.queuePanel.classList.remove('hidden');
+                els.resetBtn.classList.remove('hidden');
+
+                initSortable();
+                initScrollHandlers();
+            } else {
+                els.uploadOverlay.classList.remove('hidden');
+                els.sourcePanel.classList.add('hidden');
+                els.queuePanel.classList.add('hidden');
+                els.resetBtn.classList.add('hidden');
+            }
+
+            if (skippedFiles.length > 0) {
+                const names = skippedFiles.map((f) => f.name).join(', ');
+                const prefix = loadedCount > 0 ? `Loaded ${loadedCount} PDF(s). ` : '';
+                showNotice(`${prefix}Skipped ${skippedFiles.length} file(s): ${names}`, loadedCount > 0 ? 'warning' : 'error', 9000);
+            }
+
             // Reset input so you can select the same file again if needed
             els.fileInput.value = '';
         }
@@ -474,25 +913,58 @@ limitations under the License.
         }
 
         async function renderSourceToGrid(source) {
-            // Add a Header for this file
+            // Add a Header for this file (built safely via DOM nodes to avoid XSS)
             const header = document.createElement('div');
-
-            // Updated Header Styling: Flex container with space-between
             header.className = 'col-span-full flex justify-between items-center gap-2 py-2 px-3 mt-4 border-b border-slate-200 bg-slate-50 rounded-t-lg';
 
-			header.innerHTML = `
-				<div class="flex items-center gap-2 overflow-hidden">
-					<i data-lucide="file-text" class="h-4 w-4 text-slate-500 shrink-0"></i>
-					<span class="text-xs font-bold text-slate-600 uppercase tracking-wider truncate" title="${source.name}">${source.name}</span>
-				</div>
-				<div class="flex items-center gap-3 shrink-0">
-					<span class="font-mono text-[10px] text-slate-400">${source.pageCount} pgs</span>
-					<button onclick="addSourcePages('${source.id}')" class="text-[10px] font-bold bg-white border border-blue-200 text-blue-600 hover:bg-blue-50 hover:border-blue-300 px-2 py-1 rounded transition-colors shadow-sm flex items-center gap-1">
-						<i data-lucide="copy-plus" class="h-3 w-3"></i> Add All
-					</button>
-				</div>
-			`;
-			els.sourceGrid.appendChild(header);
+            const leftGroup = document.createElement('div');
+            leftGroup.className = 'flex items-center gap-2 overflow-hidden';
+
+            const fileIcon = document.createElement('i');
+            fileIcon.setAttribute('data-lucide', 'file-text');
+            fileIcon.className = 'h-4 w-4 text-slate-500 shrink-0';
+
+            const nameSpan = document.createElement('span');
+            nameSpan.className = 'text-xs font-bold text-slate-600 uppercase tracking-wider truncate';
+            nameSpan.title = source.name;
+            nameSpan.textContent = source.name;
+
+            leftGroup.appendChild(fileIcon);
+            leftGroup.appendChild(nameSpan);
+
+            const rightGroup = document.createElement('div');
+            rightGroup.className = 'flex items-center gap-3 shrink-0';
+
+            if (source.wasEncrypted) {
+                const unlockedSpan = document.createElement('span');
+                unlockedSpan.className = 'inline-flex items-center gap-1 text-[10px] font-medium text-emerald-700';
+                unlockedSpan.title = 'Password unlocked locally';
+                const lockIcon = document.createElement('i');
+                lockIcon.setAttribute('data-lucide', 'lock-open');
+                lockIcon.className = 'h-3 w-3';
+                const lockText = document.createElement('span');
+                lockText.textContent = 'Unlocked';
+                unlockedSpan.appendChild(lockIcon);
+                unlockedSpan.appendChild(lockText);
+                rightGroup.appendChild(unlockedSpan);
+            }
+
+            const countSpan = document.createElement('span');
+            countSpan.className = 'font-mono text-[10px] text-slate-400';
+            countSpan.textContent = `${source.pageCount} pgs`;
+
+            const addAllSourceBtn = document.createElement('button');
+            addAllSourceBtn.className = 'text-[10px] font-bold bg-white border border-blue-200 text-blue-600 hover:bg-blue-50 hover:border-blue-300 px-2 py-1 rounded transition-colors shadow-sm flex items-center gap-1';
+            addAllSourceBtn.dataset.sourceId = source.id;
+            addAllSourceBtn.onclick = () => addSourcePages(source.id);
+            addAllSourceBtn.innerHTML = '<i data-lucide="copy-plus" class="h-3 w-3"></i> Add All';
+
+            rightGroup.appendChild(countSpan);
+            rightGroup.appendChild(addAllSourceBtn);
+
+            header.appendChild(leftGroup);
+            header.appendChild(rightGroup);
+            els.sourceGrid.appendChild(header);
 
             const frag = document.createDocumentFragment();
 
@@ -576,7 +1048,7 @@ limitations under the License.
 
                         } catch (err) {
                             console.error(err);
-                            alert("Error saving image.");
+                            showNotice('Error saving page image.', 'error');
                         }
                     };
                 
@@ -668,7 +1140,7 @@ limitations under the License.
 
 			// Find the button to give visual feedback
 			// We use a safe selector to avoid errors
-			const btn = document.querySelector(`button[onclick="addSourcePages('${sourceId}')"]`);
+			const btn = document.querySelector(`button[data-source-id="${sourceId}"]`);
 			const originalContent = btn ? btn.innerHTML : '';
     
 			if(btn) {
@@ -750,8 +1222,115 @@ limitations under the License.
             if (renderIcons) lucide.createIcons();
         }
 
-        // --- Multi-Source Download Logic ---
-        async function downloadPDF() {
+        // --- Export Modal & Multi-Source Download Logic ---
+        function openExportModal() {
+            if (queue.length === 0) return;
+
+            const modal = document.getElementById('exportModal');
+            const summaryEl = document.getElementById('exportPageSummary');
+            const form = document.getElementById('exportForm');
+            const enableCheckbox = document.getElementById('enableExportPwd');
+            const fieldsBox = document.getElementById('exportPwdFields');
+            const pwdInput = document.getElementById('exportPwdInput');
+            const confirmInput = document.getElementById('exportPwdConfirmInput');
+            const togglePwdBtn = document.getElementById('toggleExportPwdBtn');
+            const toggleConfirmBtn = document.getElementById('toggleExportConfirmBtn');
+            const errorEl = document.getElementById('exportPwdError');
+            const cancelBtn = document.getElementById('exportCancelBtn');
+            const confirmBtn = document.getElementById('exportConfirmBtn');
+
+            summaryEl.textContent = `${queue.length} page${queue.length === 1 ? '' : 's'} ready to export`;
+            enableCheckbox.checked = false;
+            fieldsBox.classList.add('hidden');
+            pwdInput.value = '';
+            confirmInput.value = '';
+            pwdInput.type = 'password';
+            confirmInput.type = 'password';
+            errorEl.textContent = '';
+            errorEl.classList.add('hidden');
+
+            togglePwdBtn.innerHTML = '<i data-lucide="eye" class="h-4 w-4"></i>';
+            toggleConfirmBtn.innerHTML = '<i data-lucide="eye" class="h-4 w-4"></i>';
+            lucide.createIcons({ root: modal });
+
+            bindPasswordToggle(togglePwdBtn, pwdInput);
+            bindPasswordToggle(toggleConfirmBtn, confirmInput);
+
+            const cleanup = () => {
+                pwdInput.value = '';
+                confirmInput.value = '';
+                form.onsubmit = null;
+                cancelBtn.onclick = null;
+                modal.onclick = null;
+                enableCheckbox.onchange = null;
+                togglePwdBtn.onclick = null;
+                toggleConfirmBtn.onclick = null;
+                document.removeEventListener('keydown', onKeyDown);
+            };
+
+            const closeModal = () => {
+                modal.classList.remove('modal-active');
+                setTimeout(() => modal.classList.add('hidden'), 200);
+                cleanup();
+            };
+
+            const onKeyDown = (e) => {
+                if (e.key === 'Escape') {
+                    e.preventDefault();
+                    closeModal();
+                }
+            };
+
+            enableCheckbox.onchange = () => {
+                errorEl.classList.add('hidden');
+                if (enableCheckbox.checked) {
+                    fieldsBox.classList.remove('hidden');
+                    pwdInput.focus();
+                } else {
+                    fieldsBox.classList.add('hidden');
+                    pwdInput.value = '';
+                    confirmInput.value = '';
+                }
+            };
+
+            cancelBtn.onclick = closeModal;
+            modal.onclick = (e) => {
+                if (e.target === modal) closeModal();
+            };
+            document.addEventListener('keydown', onKeyDown);
+
+            form.onsubmit = (e) => {
+                e.preventDefault();
+                let exportPassword = '';
+                if (enableCheckbox.checked) {
+                    const pwd = pwdInput.value;
+                    const confirmPwd = confirmInput.value;
+                    if (!pwd) {
+                        errorEl.textContent = 'Please enter a password to protect the PDF.';
+                        errorEl.classList.remove('hidden');
+                        pwdInput.focus();
+                        return;
+                    }
+                    if (pwd !== confirmPwd) {
+                        errorEl.textContent = 'Passwords do not match.';
+                        errorEl.classList.remove('hidden');
+                        confirmInput.focus();
+                        return;
+                    }
+                    exportPassword = pwd;
+                }
+                closeModal();
+                downloadPDF(exportPassword);
+            };
+
+            modal.classList.remove('hidden');
+            requestAnimationFrame(() => {
+                modal.classList.add('modal-active');
+                confirmBtn.focus();
+            });
+        }
+
+        async function downloadPDF(exportPassword = '') {
             if(queue.length === 0) return;
             
             const btn = els.downloadBtn;
@@ -764,12 +1343,16 @@ limitations under the License.
 
 				// Use the first document as the "master" for metadata
 				const masterDoc = sources[0]?.pdfDoc;
-					if (masterDoc) {
-    					newDoc.setTitle(masterDoc.getTitle() || '');
-    					newDoc.setAuthor(masterDoc.getAuthor() || '');
-    					newDoc.setSubject(masterDoc.getSubject() || '');
-    					newDoc.setCreator(masterDoc.getCreator() || '');
+				if (masterDoc) {
+					try {
+						newDoc.setTitle(masterDoc.getTitle() || '');
+						newDoc.setAuthor(masterDoc.getAuthor() || '');
+						newDoc.setSubject(masterDoc.getSubject() || '');
+						newDoc.setCreator(masterDoc.getCreator() || '');
+					} catch (metaErr) {
+						console.warn('Could not copy metadata:', metaErr);
 					}
+				}
                 
                 // Group contiguous pages from the same source to optimize copying
                 // This is a big performance boost over copying one by one
@@ -798,6 +1381,13 @@ limitations under the License.
                 // Process final chunk
                 await processChunk();
 
+                if (exportPassword) {
+                    newDoc.encrypt({
+                        userPassword: exportPassword,
+                        ownerPassword: exportPassword
+                    });
+                }
+
                 const pdfBytes = await newDoc.save();
                 const blob = new Blob([pdfBytes], { type: 'application/pdf' });
                 const url = URL.createObjectURL(blob);
@@ -808,14 +1398,14 @@ limitations under the License.
                 document.body.appendChild(link);
                 link.click();
                 link.remove();
-                URL.revokeObjectURL(url);
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
 
             } catch (e) {
                 console.error(e);
-                alert('Failed to generate PDF: ' + e.message);
+                showNotice('Failed to generate PDF: ' + (e?.message || 'Unknown error'), 'error');
             } finally {
                 btn.innerHTML = initialText;
-                btn.disabled = false;
+                btn.disabled = queue.length === 0;
                 lucide.createIcons();
             }
         }
@@ -924,9 +1514,13 @@ limitations under the License.
             // Cleanup memory
             sources.forEach(s => {
                 Object.values(s.thumbnails).forEach(url => URL.revokeObjectURL(url));
+                if (s.pdfJsDoc && typeof s.pdfJsDoc.destroy === 'function') {
+                    s.pdfJsDoc.destroy().catch(() => {});
+                }
             });
             sources = [];
             queue = [];
+            hideNotice();
             
             if(observer) observer.disconnect();
             observer = null;
@@ -994,6 +1588,8 @@ limitations under the License.
         }
 
         function initScrollHandlers() {
+                    if (scrollHandlersInitialized) return;
+                    scrollHandlersInitialized = true;
                     setupScrollLogic('sourceContainer', 'sourceScrollBtn', 'sourceScrollDown', 'sourceScrollUp');
                     setupScrollLogic('queueContainer', 'queueScrollBtn', 'queueScrollDown', 'queueScrollUp');
                 }
@@ -1048,7 +1644,10 @@ limitations under the License.
         }
 
         async function downloadAllAsImages(btnElement) {
-            if (queue.length === 0) return alert("Add pages to the layout first!");
+            if (queue.length === 0) {
+                showNotice('Add pages to the layout first!', 'warning');
+                return;
+            }
 
             const zip = new JSZip();
             // Use the passed button element (this)
@@ -1065,6 +1664,7 @@ limitations under the License.
                 for (let i = 0; i < queue.length; i++) {
                     const item = queue[i];
                     const source = sources.find(s => s.id === item.sourceId);
+                    if (!source) continue;
             
                     // Update status text
                     btn.innerHTML = `<div class="spinner border-t-purple-600 border-slate-300 w-4 h-4 shrink-0"></div> <span class="text-xs">Page ${i + 1}/${queue.length}</span>`;
@@ -1091,16 +1691,18 @@ limitations under the License.
                 const link = document.createElement('a');
                 link.href = url;
                 link.download = "images-bundle.zip";
+                document.body.appendChild(link);
                 link.click();
-                URL.revokeObjectURL(url);
+                link.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
 
             } catch (err) {
                 console.error(err);
-                alert("Error creating images: " + err.message);
+                showNotice('Error creating images: ' + (err?.message || 'Unknown error'), 'error');
             } finally {
                 // Restore original button look
                 btn.innerHTML = originalContent;
-                btn.disabled = false;
+                btn.disabled = queue.length === 0;
                 // Re-render the icon inside the button
                 lucide.createIcons(); 
             }
@@ -1110,7 +1712,7 @@ limitations under the License.
 
     <div class="fixed bottom-0 left-0 right-0 p-4 flex justify-between items-end pointer-events-none text-xs text-gray-400 font-mono z-50">
         <div class="pointer-events-auto">
-            v1.1.3-6beta
+            v1.1.3-7beta
         </div>
         
         <div class="pointer-events-auto bg-white/80 backdrop-blur-sm px-2 py-1 rounded border border-gray-200 shadow-sm">

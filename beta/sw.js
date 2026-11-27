@@ -1,5 +1,5 @@
 // Change this version string whenever you update styles or JS!
-const CACHE_NAME = 'pdf-duplicator-v1.1.3-6beta';
+const CACHE_NAME = 'pdf-duplicator-v1.1.3-7beta';
 
 const ASSETS = [
   './',
@@ -9,7 +9,8 @@ const ASSETS = [
   'js/pdf.min.js',
   'js/pdf.worker.min.js',
   'js/Sortable.min.js',
-  'js/pdf-lib.min.js'
+  'js/pdf-lib.min.js',
+  'js/jszip.min.js'
 ];
 
 // Install: Cache files
