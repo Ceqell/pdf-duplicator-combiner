@@ -1,4 +1,10 @@
 {
+  "scripts": {
+    "dev": "node server.mjs",
+    "build": "node --check server.mjs && node --check sw.js",
+    "start": "node server.mjs",
+    "lint": "node --check server.mjs && node --check sw.js"
+  },
   "devDependencies": {
     "@tailwindcss/cli": "^4.1.18"
   }

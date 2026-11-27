@@ -26,7 +26,7 @@ limitations under the License.
     <meta name="description" content="Duplicate, combine and reorder PDF pages securely in your browser. No upload, no sign-up, works offline.">
     <meta name="theme-color" content="#2563eb">
 
-    <link href="styles.css?v=1.1.3-7beta" rel="stylesheet">
+    <link href="styles.css?v=1.1.3-8beta" rel="stylesheet">
     <script src="js/lucide.min.js"></script>
     <script src="js/pdf-lib.min.js"></script>
     <script src="js/pdf.min.js"></script>
@@ -193,15 +193,32 @@ limitations under the License.
                         Add All
                     </button>
                     <!-- NEW BUTTON START -->
-                    <button onclick="document.getElementById('fileInput').click()" class="text-xs font-medium bg-slate-100 text-slate-600 hover:bg-slate-200 px-3 py-1.5 rounded-md transition-colors flex items-center gap-1.5 border border-slate-200">
+                    <button id="clearSavedPwdBtn" type="button" onclick="forgetSavedPassword()" class="hidden text-xs font-medium bg-amber-50 text-amber-700 hover:bg-amber-100 px-2.5 py-1.5 rounded-md transition-colors flex items-center gap-1.5 border border-amber-200 whitespace-nowrap" title="Clear locally saved PDF password">
+                        <i data-lucide="key-round" class="h-3.5 w-3.5"></i>
+                        <span class="hidden sm:inline">Clear Password</span>
+                    </button>
+                    <button id="addMorePdfBtn" type="button" onclick="document.getElementById('fileInput').click()" class="text-xs font-medium bg-slate-100 text-slate-600 hover:bg-slate-200 px-3 py-1.5 rounded-md transition-colors flex items-center gap-1.5 border border-slate-200 whitespace-nowrap">
                         <i data-lucide="folder-plus" class="h-3.5 w-3.5"></i>
-                            Add PDF
+                        Add PDF
                     </button>
                     <!-- NEW BUTTON END -->
                 </div>
             </div>
+            <div id="sourceDropOverlay" class="hidden absolute inset-0 z-30 bg-blue-50/90 backdrop-blur-[1px] border-2 border-dashed border-blue-500 rounded-lg m-2 flex flex-col items-center justify-center pointer-events-none">
+                <div class="bg-white p-3 rounded-full shadow-md text-blue-600 mb-2">
+                    <i data-lucide="file-plus" class="h-7 w-7"></i>
+                </div>
+                <p class="text-sm font-semibold text-blue-700">Drop PDF(s) here to add</p>
+                <p class="text-xs text-blue-600 mt-0.5">Existing documents and layout will be kept</p>
+            </div>
             <div class="flex-1 overflow-y-auto p-4" id="sourceContainer">
                 <div class="grid grid-cols-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 md:gap-4 transition-all" id="sourceGrid"></div>
+                <div class="mt-6 pb-8">
+                    <button type="button" onclick="document.getElementById('fileInput').click()" class="w-full py-4 px-4 rounded-xl border-2 border-dashed border-slate-300 hover:border-blue-400 hover:bg-blue-50/50 text-slate-500 hover:text-blue-600 transition-all flex items-center justify-center gap-2 text-xs font-medium">
+                        <i data-lucide="folder-plus" class="h-4 w-4"></i>
+                        <span>Add more PDFs or drag and drop files here</span>
+                    </button>
+                </div>
             </div>
             <button id="sourceScrollBtn" onclick="toggleScroll('source')" class="absolute bottom-4 right-4 z-20 bg-white/90 backdrop-blur border border-slate-300 text-slate-600 p-2.5 rounded-full shadow-lg opacity-0 pointer-events-none transition-all duration-300 hover:bg-blue-50 hover:text-blue-600 hover:scale-110 active:scale-95">
                 <span id="sourceScrollDown"><i data-lucide="arrow-down" class="h-5 w-5"></i></span>
@@ -367,10 +384,10 @@ limitations under the License.
                         </div>
                     </div>
 
-                    <label id="applyAllWrapper" class="hidden items-start gap-2.5 cursor-pointer select-none">
+                    <label id="applyAllWrapper" class="flex items-start gap-2.5 cursor-pointer select-none">
                         <input type="checkbox" id="applyAllCheckbox" class="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500">
                         <span class="text-xs text-slate-600 leading-relaxed">
-                            Try this password for all remaining protected PDFs in this upload
+                            Save password locally to auto-unlock other and newly added PDFs <span class="text-slate-400">(cleared on Reset)</span>
                         </span>
                     </label>
 
@@ -476,6 +493,7 @@ limitations under the License.
         const { PDFDocument } = PDFLib;
 
         // State
+        const SAVED_PASSWORD_KEY = 'pdf_duplicator_saved_password';
         let sources = []; // Array of { id, name, pdfDoc, pdfJsDoc, pageCount, thumbnails, wasEncrypted }
         let queue = [];
         let sortable = null;
@@ -485,6 +503,17 @@ limitations under the License.
         let isListView = false;
         let scrollHandlersInitialized = false;
         let noticeTimer = null;
+        let savedUnlockPassword = null;
+        let sourceDragCounter = 0;
+
+        try {
+            const storedPwd = localStorage.getItem(SAVED_PASSWORD_KEY);
+            if (typeof storedPwd === 'string' && storedPwd.length > 0) {
+                savedUnlockPassword = storedPwd;
+            }
+        } catch {
+            savedUnlockPassword = null;
+        }
 
         // Elements
         const els = {
@@ -494,6 +523,8 @@ limitations under the License.
             loadingOverlay: document.getElementById('loadingOverlay'),
             loadingText: document.getElementById('loadingText'),
             sourcePanel: document.getElementById('sourcePanel'),
+            sourceDropOverlay: document.getElementById('sourceDropOverlay'),
+            clearSavedPwdBtn: document.getElementById('clearSavedPwdBtn'),
             queuePanel: document.getElementById('queuePanel'),
             queueContainer: document.getElementById('queueContainer'),
             sourceGrid: document.getElementById('sourceGrid'),
@@ -518,6 +549,32 @@ limitations under the License.
         els.dropZone.addEventListener('drop', handleDrop);
         els.fileInput.addEventListener('change', (e) => handleFiles(e.target.files));
 
+        // Allow dragging additional PDFs onto the source panel after initial upload
+        els.sourcePanel.addEventListener('dragenter', (e) => {
+            if (!e.dataTransfer || !Array.from(e.dataTransfer.types || []).includes('Files')) return;
+            e.preventDefault();
+            sourceDragCounter++;
+            els.sourceDropOverlay.classList.remove('hidden');
+        });
+        els.sourcePanel.addEventListener('dragover', (e) => {
+            if (!e.dataTransfer || !Array.from(e.dataTransfer.types || []).includes('Files')) return;
+            e.preventDefault();
+        });
+        els.sourcePanel.addEventListener('dragleave', () => {
+            sourceDragCounter = Math.max(0, sourceDragCounter - 1);
+            if (sourceDragCounter === 0) {
+                els.sourceDropOverlay.classList.add('hidden');
+            }
+        });
+        els.sourcePanel.addEventListener('drop', (e) => {
+            e.preventDefault();
+            sourceDragCounter = 0;
+            els.sourceDropOverlay.classList.add('hidden');
+            if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+                handleFiles(e.dataTransfer.files);
+            }
+        });
+
         document.addEventListener('keydown', (e) => {
             if (els.previewModal.classList.contains('modal-active')) {
                 if (e.key === 'Escape') closePreview();
@@ -526,6 +583,67 @@ limitations under the License.
                 if (e.key === 'ArrowRight') changePreviewPage(1);
             }
         });
+
+        function getSavedPassword() {
+            if (typeof savedUnlockPassword === 'string' && savedUnlockPassword.length > 0) {
+                return savedUnlockPassword;
+            }
+            try {
+                const stored = localStorage.getItem(SAVED_PASSWORD_KEY);
+                if (typeof stored === 'string' && stored.length > 0) {
+                    savedUnlockPassword = stored;
+                    return stored;
+                }
+            } catch {
+                // Ignore storage errors in restricted environments
+            }
+            return null;
+        }
+
+        function saveUnlockPasswordLocally(pwd) {
+            if (typeof pwd !== 'string' || pwd.length === 0) return;
+            savedUnlockPassword = pwd;
+            try {
+                localStorage.setItem(SAVED_PASSWORD_KEY, pwd);
+            } catch {
+                // In-memory copy still remains available for this session
+            }
+            updateSavedPasswordUI();
+        }
+
+        function clearAllPasswordTraces() {
+            savedUnlockPassword = null;
+            try {
+                localStorage.removeItem(SAVED_PASSWORD_KEY);
+                sessionStorage.removeItem(SAVED_PASSWORD_KEY);
+            } catch {
+                // Ignore storage errors
+            }
+            const pwdInput = document.getElementById('pdfPasswordInput');
+            const applyAll = document.getElementById('applyAllCheckbox');
+            const exportEnable = document.getElementById('enableExportPwd');
+            const exportPwd = document.getElementById('exportPwdInput');
+            const exportConfirm = document.getElementById('exportPwdConfirmInput');
+            if (pwdInput) pwdInput.value = '';
+            if (applyAll) applyAll.checked = false;
+            if (exportEnable) exportEnable.checked = false;
+            if (exportPwd) exportPwd.value = '';
+            if (exportConfirm) exportConfirm.value = '';
+            updateSavedPasswordUI();
+        }
+
+        function updateSavedPasswordUI() {
+            if (!els.clearSavedPwdBtn) return;
+            const hasSaved = getSavedPassword() !== null;
+            els.clearSavedPwdBtn.classList.toggle('hidden', !hasSaved);
+        }
+
+        function forgetSavedPassword() {
+            clearAllPasswordTraces();
+            showNotice('Saved local password cleared.', 'success', 4000);
+        }
+
+        updateSavedPasswordUI();
 
         function showNotice(message, type = 'warning', durationMs = 7000) {
             const toast = document.getElementById('statusToast');
@@ -627,16 +745,9 @@ limitations under the License.
                     progressEl.classList.add('hidden');
                 }
 
-                const hasRemainingFiles = totalFiles > 1 && fileIndex < totalFiles - 1;
-                if (hasRemainingFiles) {
-                    applyAllWrapper.classList.remove('hidden');
-                    applyAllWrapper.classList.add('flex');
-                    applyAllCheckbox.checked = false;
-                } else {
-                    applyAllWrapper.classList.add('hidden');
-                    applyAllWrapper.classList.remove('flex');
-                    applyAllCheckbox.checked = false;
-                }
+                applyAllWrapper.classList.remove('hidden');
+                applyAllWrapper.classList.add('flex');
+                applyAllCheckbox.checked = false;
 
                 if (initialError) {
                     errorText.textContent = initialError;
@@ -704,9 +815,10 @@ limitations under the License.
 
                     try {
                         const opened = await attemptOpen(enteredPassword);
-                        if (hasRemainingFiles && applyAllCheckbox.checked) {
+                        if (applyAllCheckbox.checked) {
                             batchState.useSharedForAll = true;
                             batchState.sharedPassword = enteredPassword;
+                            saveUnlockPasswordLocally(enteredPassword);
                         }
                         cleanup();
                         closeModal();
@@ -750,17 +862,21 @@ limitations under the License.
                 }
             }
 
-            // 2. If user opted to reuse a shared password for this batch, try it first
+            // 2. If a shared batch password or locally saved password exists, try it automatically
             let initialError = '';
-            if (batchState.useSharedForAll && batchState.sharedPassword !== null) {
+            const candidatePassword = (batchState.useSharedForAll && batchState.sharedPassword !== null)
+                ? batchState.sharedPassword
+                : getSavedPassword();
+
+            if (candidatePassword !== null) {
                 try {
-                    const opened = await attemptOpen(batchState.sharedPassword);
+                    const opened = await attemptOpen(candidatePassword);
                     return { status: 'ok', ...opened, wasEncrypted: true };
                 } catch (sharedErr) {
                     if (!isPasswordOrEncryptionError(sharedErr)) {
                         throw sharedErr;
                     }
-                    initialError = 'The shared password did not unlock this file. Enter its password or skip it.';
+                    initialError = 'The saved password did not unlock this file. Enter its password or skip it.';
                 }
             }
 
@@ -1509,9 +1625,14 @@ limitations under the License.
         }
 
         async function resetApp() {
-            if(!await showConfirm('Reset everything? This will remove all loaded documents.', 'Reset App', true)) return;
+            const hasSaved = getSavedPassword() !== null;
+            const confirmMsg = hasSaved
+                ? 'Reset everything? This will remove all loaded documents and clear your saved password.'
+                : 'Reset everything? This will remove all loaded documents.';
+            if (!await showConfirm(confirmMsg, 'Reset App', true)) return;
             
-            // Cleanup memory
+            // Cleanup memory and clear all traces of saved passwords
+            clearAllPasswordTraces();
             sources.forEach(s => {
                 Object.values(s.thumbnails).forEach(url => URL.revokeObjectURL(url));
                 if (s.pdfJsDoc && typeof s.pdfJsDoc.destroy === 'function') {
@@ -1712,7 +1833,7 @@ limitations under the License.
 
     <div class="fixed bottom-0 left-0 right-0 p-4 flex justify-between items-end pointer-events-none text-xs text-gray-400 font-mono z-50">
         <div class="pointer-events-auto">
-            v1.1.3-7beta
+            v1.1.3-8beta
         </div>
         
         <div class="pointer-events-auto bg-white/80 backdrop-blur-sm px-2 py-1 rounded border border-gray-200 shadow-sm">

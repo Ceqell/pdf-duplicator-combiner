@@ -1,5 +1,5 @@
 // Change this version string whenever you update styles or JS!
-const CACHE_NAME = 'pdf-duplicator-v1.1.3-7beta';
+const CACHE_NAME = 'pdf-duplicator-v1.1.3-8beta';
 
 const ASSETS = [
   './',
